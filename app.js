@@ -24,6 +24,12 @@ const apiVersionInput = document.getElementById('apiVersionInput');
 const modelInput = document.getElementById('modelInput');
 const systemPromptInput = document.getElementById('systemPromptInput');
 
+// Migrasi otomatis jika localStorage lama masih menyimpan gemini-2.5-flash
+const savedModel = localStorage.getItem(STORAGE_MODEL);
+if (!savedModel || savedModel === 'gemini-2.5-flash' || savedModel === 'models/gemini-2.5-flash') {
+  localStorage.setItem(STORAGE_MODEL, DEFAULT_MODEL);
+}
+
 let messages = [];
 try {
   messages = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]');
@@ -135,7 +141,8 @@ importFileInput.addEventListener('change', async (e) => {
         localStorage.setItem(STORAGE_SYSTEM, parsed.systemPrompt.trim());
       }
       if (typeof parsed.model === 'string' && parsed.model.trim()) {
-        localStorage.setItem(STORAGE_MODEL, parsed.model.trim());
+        const cleanModel = parsed.model.trim() === 'gemini-2.5-flash' ? DEFAULT_MODEL : parsed.model.trim();
+        localStorage.setItem(STORAGE_MODEL, cleanModel);
       }
     }
 
