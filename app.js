@@ -7,6 +7,9 @@ const chatBox = document.getElementById('chatBox');
 const chatForm = document.getElementById('chatForm');
 const promptInput = document.getElementById('promptInput');
 const sendBtn = document.getElementById('sendBtn');
+const exportBtn = document.getElementById('exportBtn');
+const importBtn = document.getElementById('importBtn');
+const importFileInput = document.getElementById('importFileInput');
 const clearBtn = document.getElementById('clearBtn');
 const settingsBtn = document.getElementById('settingsBtn');
 const settingsModal = document.getElementById('settingsModal');
@@ -19,6 +22,7 @@ const systemPromptInput = document.getElementById('systemPromptInput');
 let messages = [];
 try {
   messages = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]');
+  if (!Array.isArray(messages)) messages = [];
 } catch {
   messages = [];
 }
@@ -38,6 +42,24 @@ function renderHistory() {
   messages.forEach((m) => appendMessage(m.role, m.content));
 }
 
+function saveMessages() {
+  localStorage.setItem(STORAGE_HISTORY, JSON.stringify(messages));
+}
+
+function normalizeMessages(rawList) {
+  if (!Array.isArray(rawList)) return null;
+  const cleaned = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const role = item.role === 'assistant' || item.role === 'model' ? 'assistant' : item.role === 'user' ? 'user' : null;
+    const content = typeof item.content === 'string' ? item.content.trim() : '';
+    if (role && content) {
+      cleaned.push({ role, content });
+    }
+  }
+  return cleaned;
+}
+
 renderHistory();
 
 // Registrasi Service Worker dengan scope subpath repo otomatis
@@ -48,6 +70,76 @@ if ('serviceWorker' in navigator) {
     });
   });
 }
+
+// Export riwayat chat ke file JSON (tidak menyertakan API Key)
+exportBtn.addEventListener('click', () => {
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    model: localStorage.getItem(STORAGE_MODEL) || 'gemini-2.5-flash',
+    systemPrompt: localStorage.getItem(STORAGE_SYSTEM) || '',
+    messages
+  };
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `private-ai-chat-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+// Trigger pilih file JSON
+importBtn.addEventListener('click', () => {
+  importFileInput.value = '';
+  importFileInput.click();
+});
+
+// Import riwayat chat dari file JSON
+importFileInput.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+
+    // Mendukung format { messages: [...] } maupun array langsung [...]
+    const rawMessages = Array.isArray(parsed) ? parsed : parsed?.messages;
+    const imported = normalizeMessages(rawMessages);
+
+    if (!imported) {
+      throw new Error('Format JSON tidak valid. Harus berisi array messages.');
+    }
+
+    messages = imported;
+    saveMessages();
+
+    if (!Array.isArray(parsed)) {
+      if (typeof parsed.systemPrompt === 'string') {
+        localStorage.setItem(STORAGE_SYSTEM, parsed.systemPrompt.trim());
+      }
+      if (typeof parsed.model === 'string' && parsed.model.trim()) {
+        localStorage.setItem(STORAGE_MODEL, parsed.model.trim());
+      }
+    }
+
+    chatBox.innerHTML = '';
+    if (messages.length === 0) {
+      appendMessage('assistant', 'File JSON diimpor, tetapi riwayat pesannya kosong.');
+    } else {
+      renderHistory();
+      appendMessage('assistant', `Berhasil mengimpor ${messages.length} pesan dari ${file.name}.`);
+    }
+  } catch (err) {
+    appendMessage('assistant', `Import JSON gagal: ${err.message}`, true);
+  }
+});
 
 // Modal Pengaturan
 settingsBtn.addEventListener('click', () => {
@@ -104,7 +196,7 @@ chatForm.addEventListener('submit', async (e) => {
   const systemPrompt = localStorage.getItem(STORAGE_SYSTEM) || '';
 
   messages.push({ role: 'user', content: text });
-  localStorage.setItem(STORAGE_HISTORY, JSON.stringify(messages));
+  saveMessages();
   appendMessage('user', text);
   promptInput.value = '';
   sendBtn.disabled = true;
@@ -149,7 +241,7 @@ chatForm.addEventListener('submit', async (e) => {
 
     loadingEl.textContent = reply;
     messages.push({ role: 'assistant', content: reply });
-    localStorage.setItem(STORAGE_HISTORY, JSON.stringify(messages));
+    saveMessages();
   } catch (err) {
     loadingEl.classList.add('error');
     loadingEl.textContent = `Gagal: ${err.message}`;
