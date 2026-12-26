@@ -1,7 +1,11 @@
 const STORAGE_HISTORY = 'gh_private_ai_history_v1';
 const STORAGE_API_KEY = 'gh_private_ai_gemini_key_v1';
+const STORAGE_API_VERSION = 'gh_private_ai_api_version_v1';
 const STORAGE_MODEL = 'gh_private_ai_model_v1';
 const STORAGE_SYSTEM = 'gh_private_ai_system_v1';
+
+const DEFAULT_API_VERSION = 'v1beta';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
 const chatBox = document.getElementById('chatBox');
 const chatForm = document.getElementById('chatForm');
@@ -16,6 +20,7 @@ const settingsModal = document.getElementById('settingsModal');
 const closeModalBtn = document.getElementById('closeModalBtn');
 const saveSettingsBtn = document.getElementById('saveSettingsBtn');
 const apiKeyInput = document.getElementById('apiKeyInput');
+const apiVersionInput = document.getElementById('apiVersionInput');
 const modelInput = document.getElementById('modelInput');
 const systemPromptInput = document.getElementById('systemPromptInput');
 
@@ -51,7 +56,12 @@ function normalizeMessages(rawList) {
   const cleaned = [];
   for (const item of rawList) {
     if (!item || typeof item !== 'object') continue;
-    const role = item.role === 'assistant' || item.role === 'model' ? 'assistant' : item.role === 'user' ? 'user' : null;
+    const role =
+      item.role === 'assistant' || item.role === 'model'
+        ? 'assistant'
+        : item.role === 'user'
+        ? 'user'
+        : null;
     const content = typeof item.content === 'string' ? item.content.trim() : '';
     if (role && content) {
       cleaned.push({ role, content });
@@ -62,7 +72,6 @@ function normalizeMessages(rawList) {
 
 renderHistory();
 
-// Registrasi Service Worker dengan scope subpath repo otomatis
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
@@ -71,12 +80,13 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// Export riwayat chat ke file JSON (tidak menyertakan API Key)
+// Export JSON (tidak menyertakan API Key)
 exportBtn.addEventListener('click', () => {
   const payload = {
     version: 1,
     exportedAt: new Date().toISOString(),
-    model: localStorage.getItem(STORAGE_MODEL) || 'gemini-2.5-flash',
+    apiVersion: localStorage.getItem(STORAGE_API_VERSION) || DEFAULT_API_VERSION,
+    model: localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL,
     systemPrompt: localStorage.getItem(STORAGE_SYSTEM) || '',
     messages
   };
@@ -94,13 +104,12 @@ exportBtn.addEventListener('click', () => {
   URL.revokeObjectURL(url);
 });
 
-// Trigger pilih file JSON
+// Import JSON
 importBtn.addEventListener('click', () => {
   importFileInput.value = '';
   importFileInput.click();
 });
 
-// Import riwayat chat dari file JSON
 importFileInput.addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
@@ -108,8 +117,6 @@ importFileInput.addEventListener('change', async (e) => {
   try {
     const text = await file.text();
     const parsed = JSON.parse(text);
-
-    // Mendukung format { messages: [...] } maupun array langsung [...]
     const rawMessages = Array.isArray(parsed) ? parsed : parsed?.messages;
     const imported = normalizeMessages(rawMessages);
 
@@ -121,6 +128,9 @@ importFileInput.addEventListener('change', async (e) => {
     saveMessages();
 
     if (!Array.isArray(parsed)) {
+      if (parsed.apiVersion === 'v1' || parsed.apiVersion === 'v1beta') {
+        localStorage.setItem(STORAGE_API_VERSION, parsed.apiVersion);
+      }
       if (typeof parsed.systemPrompt === 'string') {
         localStorage.setItem(STORAGE_SYSTEM, parsed.systemPrompt.trim());
       }
@@ -144,7 +154,8 @@ importFileInput.addEventListener('change', async (e) => {
 // Modal Pengaturan
 settingsBtn.addEventListener('click', () => {
   apiKeyInput.value = localStorage.getItem(STORAGE_API_KEY) || '';
-  modelInput.value = localStorage.getItem(STORAGE_MODEL) || 'gemini-2.5-flash';
+  apiVersionInput.value = localStorage.getItem(STORAGE_API_VERSION) || DEFAULT_API_VERSION;
+  modelInput.value = localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL;
   systemPromptInput.value = localStorage.getItem(STORAGE_SYSTEM) || '';
   settingsModal.classList.remove('hidden');
 });
@@ -155,12 +166,14 @@ closeModalBtn.addEventListener('click', () => {
 
 saveSettingsBtn.addEventListener('click', () => {
   const key = apiKeyInput.value.trim();
-  const model = (modelInput.value || 'gemini-2.5-flash').trim();
+  const apiVersion = apiVersionInput.value === 'v1' ? 'v1' : 'v1beta';
+  const model = (modelInput.value || DEFAULT_MODEL).trim();
   const sys = systemPromptInput.value.trim();
 
   if (key) localStorage.setItem(STORAGE_API_KEY, key);
   else localStorage.removeItem(STORAGE_API_KEY);
 
+  localStorage.setItem(STORAGE_API_VERSION, apiVersion);
   localStorage.setItem(STORAGE_MODEL, model);
   localStorage.setItem(STORAGE_SYSTEM, sys);
   settingsModal.classList.add('hidden');
@@ -192,7 +205,8 @@ chatForm.addEventListener('submit', async (e) => {
     return;
   }
 
-  const model = localStorage.getItem(STORAGE_MODEL) || 'gemini-2.5-flash';
+  const apiVersion = localStorage.getItem(STORAGE_API_VERSION) || DEFAULT_API_VERSION;
+  const model = localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL;
   const systemPrompt = localStorage.getItem(STORAGE_SYSTEM) || '';
 
   messages.push({ role: 'user', content: text });
@@ -223,7 +237,7 @@ chatForm.addEventListener('submit', async (e) => {
       payload.systemInstruction = { parts: [{ text: systemPrompt }] };
     }
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const endpoint = `https://generativelanguage.googleapis.com/${encodeURIComponent(apiVersion)}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
