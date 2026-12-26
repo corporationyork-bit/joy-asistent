@@ -49,8 +49,14 @@
       <label for="apiKeyInput">Gemini API Key (Lokal)</label>
       <input id="apiKeyInput" type="password" placeholder="AIza..." autocomplete="off" />
 
+      <label for="apiVersionInput">Versi API</label>
+      <select id="apiVersionInput">
+        <option value="v1beta">v1beta</option>
+        <option value="v1">v1</option>
+      </select>
+
       <label for="modelInput">Model</label>
-      <input id="modelInput" type="text" value="gemini-2.5-flash" />
+      <input id="modelInput" type="text" value="gemini-3.5-flash-lite" />
 
       <label for="systemPromptInput">System Prompt (Opsional)</label>
       <textarea id="systemPromptInput" rows="3" placeholder="Contoh: Jawab ringkas dalam bahasa Indonesia."></textarea>
