@@ -192,7 +192,9 @@ body {
   color: var(--muted);
 }
 
-.modal-content input, .modal-content textarea {
+.modal-content input,
+.modal-content select,
+.modal-content textarea {
   width: 100%;
   padding: 10px;
   border-radius: 8px;
