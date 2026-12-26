@@ -1,4 +1,4 @@
-const CACHE_NAME = 'private-ai-ghpages-v1';
+const CACHE_NAME = 'private-ai-ghpages-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -12,9 +12,7 @@ const ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(ASSETS).catch(() => {
-        // Abaikan jika salah satu icon belum diupload
-      })
+      cache.addAll(ASSETS).catch(() => {})
     )
   );
   self.skipWaiting();
