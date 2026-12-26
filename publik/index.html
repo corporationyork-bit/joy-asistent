@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Private AI</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="brand">
+        <span class="dot"></span>
+        <h1>Private AI</h1>
+      </div>
+      <div class="header-actions">
+        <button id="clearBtn" class="btn-secondary" type="button">Hapus Chat</button>
+        <button id="settingsBtn" class="btn-secondary" type="button">Token &amp; Pengaturan</button>
+      </div>
+    </header>
+
+    <main id="chatBox" class="chat-box">
+      <div class="message assistant">
+        Halo! Klik <strong>Token &amp; Pengaturan</strong> di kanan atas untuk memasukkan <code>MY_ACCESS_TOKEN</code> dari file <code>.env</code> server kamu sebelum mulai chat.
+      </div>
+    </main>
+
+    <form id="chatForm" class="chat-form">
+      <textarea
+        id="promptInput"
+        rows="1"
+        placeholder="Tulis pertanyaan atau perintah..."
+        required
+      ></textarea>
+      <button id="sendBtn" type="submit" class="btn-primary">Kirim</button>
+    </form>
+  </div>
+
+  <!-- Modal Pengaturan Token -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-content">
+      <h2>Pengaturan Koneksi</h2>
+      <label for="tokenInput">Access Token Pribadi</label>
+      <input id="tokenInput" type="password" placeholder="Masukkan MY_ACCESS_TOKEN" />
+
+      <label for="systemPromptInput">System Prompt (Opsional)</label>
+      <textarea id="systemPromptInput" rows="3" placeholder="Contoh: Jawab ringkas dalam bahasa Indonesia yang santai."></textarea>
+
+      <div class="modal-actions">
+        <button id="closeModalBtn" type="button" class="btn-secondary">Batal</button>
+        <button id="saveSettingsBtn" type="button" class="btn-primary">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
