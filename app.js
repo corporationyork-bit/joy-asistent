@@ -1,3 +1,5 @@
+const STORAGE_SESSIONS = 'gh_private_ai_sessions_v1';
+const STORAGE_ACTIVE_SESSION = 'gh_private_ai_active_session_v1';
 const STORAGE_HISTORY = 'gh_private_ai_history_v1';
 const STORAGE_API_KEY = 'gh_private_ai_gemini_key_v1';
 const STORAGE_API_VERSION = 'gh_private_ai_api_version_v1';
@@ -12,7 +14,7 @@ const DEFAULT_API_VERSION = 'v1beta';
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_BRAND_NAME = 'sahabat dimas';
 const DEFAULT_TAGLINE = 'tipu semuanya dengan senyum';
-const DEFAULT_LOGO = './icons/icon-512.png';
+const DEFAULT_LOGO = './icon-512.jpg';
 
 const chatBox = document.getElementById('chatBox');
 const chatWatermark = document.getElementById('chatWatermark');
@@ -21,6 +23,18 @@ const brandTagline = document.getElementById('brandTagline');
 const chatForm = document.getElementById('chatForm');
 const promptInput = document.getElementById('promptInput');
 const sendBtn = document.getElementById('sendBtn');
+const attachBtn = document.getElementById('attachBtn');
+const attachFileInput = document.getElementById('attachFileInput');
+const attachPreview = document.getElementById('attachPreview');
+const attachThumb = document.getElementById('attachThumb');
+const attachName = document.getElementById('attachName');
+const removeAttachBtn = document.getElementById('removeAttachBtn');
+
+const newSessionBtn = document.getElementById('newSessionBtn');
+const sessionsBtn = document.getElementById('sessionsBtn');
+const sessionsModal = document.getElementById('sessionsModal');
+const sessionsList = document.getElementById('sessionsList');
+const closeSessionsModalBtn = document.getElementById('closeSessionsModalBtn');
 const exportBtn = document.getElementById('exportBtn');
 const importBtn = document.getElementById('importBtn');
 const importFileInput = document.getElementById('importFileInput');
@@ -51,12 +65,74 @@ const changePinInput = document.getElementById('changePinInput');
 const systemPromptInput = document.getElementById('systemPromptInput');
 
 let pendingLogoData = null;
-let pinMode = 'verify'; // 'setup' | 'verify'
+let pendingAttachment = null; // { name, mimeType, base64, dataUrl, textContent }
+let pinMode = 'verify';
 
-// Migrasi otomatis jika model lama masih tersimpan
 const savedModel = localStorage.getItem(STORAGE_MODEL);
 if (!savedModel || savedModel === 'gemini-2.5-flash' || savedModel === 'models/gemini-2.5-flash') {
   localStorage.setItem(STORAGE_MODEL, DEFAULT_MODEL);
+}
+
+function createSession(title = 'Sesi Strategi', messages = []) {
+  return {
+    id: `sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    title,
+    updatedAt: new Date().toISOString(),
+    messages
+  };
+}
+
+function loadSessions() {
+  let sessions = [];
+  try {
+    sessions = JSON.parse(localStorage.getItem(STORAGE_SESSIONS) || '[]');
+    if (!Array.isArray(sessions)) sessions = [];
+  } catch {
+    sessions = [];
+  }
+
+  if (sessions.length === 0) {
+    let legacyMessages = [];
+    try {
+      legacyMessages = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]');
+      if (!Array.isArray(legacyMessages)) legacyMessages = [];
+    } catch {
+      legacyMessages = [];
+    }
+    const first = createSession('Sesi Utama', legacyMessages);
+    sessions = [first];
+    localStorage.setItem(STORAGE_SESSIONS, JSON.stringify(sessions));
+    localStorage.setItem(STORAGE_ACTIVE_SESSION, first.id);
+  }
+
+  return sessions;
+}
+
+let sessions = loadSessions();
+let activeSessionId = localStorage.getItem(STORAGE_ACTIVE_SESSION) || sessions[0].id;
+if (!sessions.some((s) => s.id === activeSessionId)) {
+  activeSessionId = sessions[0].id;
+  localStorage.setItem(STORAGE_ACTIVE_SESSION, activeSessionId);
+}
+
+function getActiveSession() {
+  return sessions.find((s) => s.id === activeSessionId) || sessions[0];
+}
+
+function saveSessions() {
+  const lightSessions = sessions.map((s) => ({
+    ...s,
+    messages: s.messages.map(({ attachmentMeta, ...rest }) => ({
+      ...rest,
+      attachmentName: attachmentMeta?.name || rest.attachmentName || ''
+    }))
+  }));
+  try {
+    localStorage.setItem(STORAGE_SESSIONS, JSON.stringify(lightSessions));
+    localStorage.setItem(STORAGE_ACTIVE_SESSION, activeSessionId);
+  } catch {
+    // Abaikan jika kuota penuh
+  }
 }
 
 async function hashPin(pin) {
@@ -92,31 +168,42 @@ function applyBranding() {
 
 applyBranding();
 
-let messages = [];
-try {
-  messages = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]');
-  if (!Array.isArray(messages)) messages = [];
-} catch {
-  messages = [];
-}
-
-function appendMessage(role, text, isError = false) {
+function appendMessage(role, text, isError = false, previewUrl = '') {
   const div = document.createElement('div');
   div.className = `message ${role}${isError ? ' error' : ''}`;
-  div.textContent = text;
+
+  if (previewUrl) {
+    const img = document.createElement('img');
+    img.src = previewUrl;
+    img.alt = 'Lampiran screenshot';
+    img.className = 'message-thumb';
+    div.appendChild(img);
+  }
+
+  const span = document.createElement('span');
+  span.textContent = text;
+  div.appendChild(span);
+
   chatBox.appendChild(div);
   chatBox.scrollTop = chatBox.scrollHeight;
-  return div;
+  return { div, span };
 }
 
 function renderHistory() {
-  if (messages.length === 0) return;
+  const current = getActiveSession();
   chatBox.querySelectorAll('.message').forEach((el) => el.remove());
-  messages.forEach((m) => appendMessage(m.role, m.content));
-}
 
-function saveMessages() {
-  localStorage.setItem(STORAGE_HISTORY, JSON.stringify(messages));
+  if (!current || current.messages.length === 0) {
+    appendMessage(
+      'assistant',
+      `Meja "${current?.title || 'Sesi'}" kosong. Mulai tulis instruksi atau tekan + untuk kirim screenshot.`
+    );
+    return;
+  }
+  current.messages.forEach((m) => {
+    const label = m.attachmentName ? `[Lampiran: ${m.attachmentName}]\n${m.content}` : m.content;
+    appendMessage(m.role, label, false, m.previewUrl || '');
+  });
 }
 
 function normalizeMessages(rawList) {
@@ -143,6 +230,58 @@ function autoResizePrompt() {
   promptInput.style.height = `${Math.min(promptInput.scrollHeight, 140)}px`;
 }
 
+function clearPendingAttachment() {
+  pendingAttachment = null;
+  attachFileInput.value = '';
+  attachThumb.removeAttribute('src');
+  attachName.textContent = '';
+  attachPreview.classList.add('hidden');
+}
+
+attachBtn.addEventListener('click', () => {
+  attachFileInput.value = '';
+  attachFileInput.click();
+});
+
+removeAttachBtn.addEventListener('click', clearPendingAttachment);
+
+attachFileInput.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  if (file.type.startsWith('image/')) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      const base64 = dataUrl.split(',')[1] || '';
+      pendingAttachment = {
+        name: file.name,
+        mimeType: file.type || 'image/jpeg',
+        base64,
+        dataUrl,
+        textContent: ''
+      };
+      attachThumb.src = dataUrl;
+      attachThumb.classList.remove('hidden');
+      attachName.textContent = file.name;
+      attachPreview.classList.remove('hidden');
+    };
+    reader.readAsDataURL(file);
+  } else {
+    const textContent = await file.text();
+    pendingAttachment = {
+      name: file.name,
+      mimeType: file.type || 'text/plain',
+      base64: '',
+      dataUrl: '',
+      textContent: textContent.slice(0, 12000)
+    };
+    attachThumb.classList.add('hidden');
+    attachName.textContent = file.name;
+    attachPreview.classList.remove('hidden');
+  }
+});
+
 renderHistory();
 
 if ('serviceWorker' in navigator) {
@@ -165,26 +304,88 @@ document.addEventListener('click', () => {
   menuBtn.setAttribute('aria-expanded', 'false');
 });
 
-[exportBtn, importBtn].forEach((btn) => {
+[newSessionBtn, sessionsBtn, exportBtn, importBtn].forEach((btn) => {
   btn.addEventListener('click', () => {
     menuDropdown.classList.add('hidden');
     menuBtn.setAttribute('aria-expanded', 'false');
   });
 });
 
+newSessionBtn.addEventListener('click', () => {
+  const title = prompt('Nama sesi baru:', `Sesi ${sessions.length + 1}`);
+  if (title === null) return;
+  const next = createSession(title.trim() || `Sesi ${sessions.length + 1}`, []);
+  sessions.unshift(next);
+  activeSessionId = next.id;
+  saveSessions();
+  renderHistory();
+});
+
+function renderSessionsModal() {
+  sessionsList.innerHTML = '';
+  sessions.forEach((s) => {
+    const row = document.createElement('div');
+    row.style.cssText =
+      'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid rgba(212,175,55,0.28);border-radius:8px;background:#09090c;';
+
+    const info = document.createElement('div');
+    info.style.cssText = 'min-width:0;flex:1;cursor:pointer;';
+    info.innerHTML = `<div style="font-size:13px;font-weight:600;color:#e8cb68;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${
+      s.id === activeSessionId ? '● ' : ''
+    }${s.title}</div><div style="font-size:11px;color:#9e9689;">${s.messages.length} pesan</div>`;
+    info.addEventListener('click', () => {
+      activeSessionId = s.id;
+      saveSessions();
+      renderHistory();
+      sessionsModal.classList.add('hidden');
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-hapus';
+    delBtn.textContent = 'Hapus';
+    delBtn.disabled = sessions.length <= 1;
+    delBtn.addEventListener('click', () => {
+      if (sessions.length <= 1) return;
+      sessions = sessions.filter((item) => item.id !== s.id);
+      if (activeSessionId === s.id) {
+        activeSessionId = sessions[0].id;
+      }
+      saveSessions();
+      renderHistory();
+      renderSessionsModal();
+    });
+
+    row.appendChild(info);
+    row.appendChild(delBtn);
+    sessionsList.appendChild(row);
+  });
+}
+
+sessionsBtn.addEventListener('click', () => {
+  renderSessionsModal();
+  sessionsModal.classList.remove('hidden');
+});
+
+closeSessionsModalBtn.addEventListener('click', () => {
+  sessionsModal.classList.add('hidden');
+});
+
 // Export JSON
 exportBtn.addEventListener('click', () => {
+  const current = getActiveSession();
   const savedLogo = localStorage.getItem(STORAGE_LOGO) || DEFAULT_LOGO;
   const payload = {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
+    sessionTitle: current.title,
     brandName: localStorage.getItem(STORAGE_BRAND_NAME) || DEFAULT_BRAND_NAME,
     tagline: localStorage.getItem(STORAGE_TAGLINE) || DEFAULT_TAGLINE,
     logo: savedLogo.startsWith('data:') ? DEFAULT_LOGO : savedLogo,
     apiVersion: localStorage.getItem(STORAGE_API_VERSION) || DEFAULT_API_VERSION,
     model: localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL,
     systemPrompt: localStorage.getItem(STORAGE_SYSTEM) || '',
-    messages
+    messages: current.messages.map(({ previewUrl, ...rest }) => rest)
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -193,7 +394,7 @@ exportBtn.addEventListener('click', () => {
 
   const a = document.createElement('a');
   a.href = url;
-  a.download = `sahabat-dimas-chat-${stamp}.json`;
+  a.download = `sahabat-dimas-${stamp}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -220,8 +421,13 @@ importFileInput.addEventListener('change', async (e) => {
       throw new Error('Format JSON tidak valid.');
     }
 
-    messages = imported;
-    saveMessages();
+    const title =
+      (!Array.isArray(parsed) && typeof parsed?.sessionTitle === 'string' && parsed.sessionTitle.trim()) ||
+      file.name.replace(/\.json$/i, '');
+    const importedSession = createSession(title, imported);
+    sessions.unshift(importedSession);
+    activeSessionId = importedSession.id;
+    saveSessions();
 
     if (!Array.isArray(parsed)) {
       if (typeof parsed.brandName === 'string' && parsed.brandName.trim()) {
@@ -250,13 +456,8 @@ importFileInput.addEventListener('change', async (e) => {
       applyBranding();
     }
 
-    chatBox.querySelectorAll('.message').forEach((el) => el.remove());
-    if (messages.length === 0) {
-      appendMessage('assistant', 'File JSON diimpor, tetapi kosong.');
-    } else {
-      renderHistory();
-      appendMessage('assistant', `Berhasil mengimpor ${messages.length} pesan dari ${file.name}.`);
-    }
+    renderHistory();
+    appendMessage('assistant', `Berhasil mengimpor ${imported.length} pesan ke sesi "${title}".`);
   } catch (err) {
     appendMessage('assistant', `Import gagal: ${err.message}`, true);
   }
@@ -275,7 +476,6 @@ function openSettingsModalDirectly() {
   settingsModal.classList.remove('hidden');
 }
 
-// Masuk Setelan wajib PIN
 settingsBtn.addEventListener('click', () => {
   const existingHash = localStorage.getItem(STORAGE_PIN_HASH);
   pinInput.value = '';
@@ -344,7 +544,7 @@ resetLogoBtn.addEventListener('click', () => {
 });
 
 resetAppBtn.addEventListener('click', async () => {
-  const confirmed = confirm('Reset semua data aplikasi (chat, API key, PIN, logo, cache)?');
+  const confirmed = confirm('Reset semua data aplikasi (sesi, API key, PIN, logo, cache)?');
   if (!confirmed) return;
 
   localStorage.clear();
@@ -403,10 +603,11 @@ saveSettingsBtn.addEventListener('click', async () => {
 });
 
 clearBtn.addEventListener('click', () => {
-  messages = [];
-  localStorage.removeItem(STORAGE_HISTORY);
-  chatBox.querySelectorAll('.message').forEach((el) => el.remove());
-  appendMessage('assistant', 'Riwayat chat sudah dibersihkan.');
+  const current = getActiveSession();
+  current.messages = [];
+  current.updatedAt = new Date().toISOString();
+  saveSessions();
+  renderHistory();
 });
 
 promptInput.addEventListener('input', autoResizePrompt);
@@ -421,7 +622,8 @@ promptInput.addEventListener('keydown', (e) => {
 chatForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = promptInput.value.trim();
-  if (!text) return;
+  const attachment = pendingAttachment;
+  if (!text && !attachment) return;
 
   const apiKey = localStorage.getItem(STORAGE_API_KEY) || '';
   if (!apiKey) {
@@ -434,22 +636,65 @@ chatForm.addEventListener('submit', async (e) => {
   const model = localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL;
   const systemPrompt = localStorage.getItem(STORAGE_SYSTEM) || '';
 
-  messages.push({ role: 'user', content: text });
-  saveMessages();
-  appendMessage('user', text);
+  const userDisplayText =
+    text || (attachment ? `Tolong beri saran berdasarkan lampiran ini.` : '');
+
+  const current = getActiveSession();
+  const msgEntry = {
+    role: 'user',
+    content: userDisplayText,
+    attachmentName: attachment?.name || '',
+    previewUrl: attachment?.dataUrl || '',
+    attachmentMeta: attachment || null
+  };
+
+  current.messages.push(msgEntry);
+  current.updatedAt = new Date().toISOString();
+  saveSessions();
+
+  if (current.messages.length === 1) {
+    renderHistory();
+  } else {
+    appendMessage(
+      'user',
+      attachment ? `[Lampiran: ${attachment.name}]\n${userDisplayText}` : userDisplayText,
+      false,
+      attachment?.dataUrl || ''
+    );
+  }
+
   promptInput.value = '';
   autoResizePrompt();
+  clearPendingAttachment();
   sendBtn.disabled = true;
 
-  const loadingEl = appendMessage('assistant', 'Sedang berpikir...');
+  const loading = appendMessage('assistant', 'Sedang berpikir...');
 
   try {
-    const contents = messages
+    const contents = current.messages
       .filter((m) => m && typeof m.content === 'string' && m.content.trim().length > 0)
-      .map((m) => ({
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: m.content }]
-      }));
+      .map((m) => {
+        const parts = [];
+        if (m.role === 'user' && m.attachmentMeta?.base64) {
+          parts.push({
+            inlineData: {
+              mimeType: m.attachmentMeta.mimeType,
+              data: m.attachmentMeta.base64
+            }
+          });
+          parts.push({ text: m.content });
+        } else if (m.role === 'user' && m.attachmentMeta?.textContent) {
+          parts.push({
+            text: `${m.content}\n\n[Isi file ${m.attachmentMeta.name}]:\n${m.attachmentMeta.textContent}`
+          });
+        } else {
+          parts.push({ text: m.content });
+        }
+        return {
+          role: m.role === 'assistant' ? 'model' : 'user',
+          parts
+        };
+      });
 
     const payload = {
       contents,
@@ -479,12 +724,13 @@ chatForm.addEventListener('submit', async (e) => {
       data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') ||
       'Tidak ada balasan teks.';
 
-    loadingEl.textContent = reply;
-    messages.push({ role: 'assistant', content: reply });
-    saveMessages();
+    loading.span.textContent = reply;
+    current.messages.push({ role: 'assistant', content: reply });
+    current.updatedAt = new Date().toISOString();
+    saveSessions();
   } catch (err) {
-    loadingEl.classList.add('error');
-    loadingEl.textContent = `Gagal: ${err.message}`;
+    loading.div.classList.add('error');
+    loading.span.textContent = `Gagal: ${err.message}`;
   } finally {
     sendBtn.disabled = false;
     chatBox.scrollTop = chatBox.scrollHeight;
