@@ -1,12 +1,12 @@
-const CACHE_NAME = 'sahabat-dimas-v12';
+const CACHE_NAME = 'sahabat-dimas-v13';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icon-192.jpg',
+  './icon-512.jpg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -43,7 +43,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Untuk navigasi halaman: network-first, fallback ke cache / index.html
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
@@ -57,7 +56,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Untuk aset statis: cache-first, lalu network
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
