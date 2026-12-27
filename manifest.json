@@ -1,12 +1,12 @@
 {
-  "name": "My Private AI",
-  "short_name": "PrivateAI",
-  "description": "PWA AI pribadi di GitHub Pages dengan API key lokal",
+  "name": "Sahabat Dimas",
+  "short_name": "SahabatDimas",
+  "description": "Terminal AI Pribadi - Sahabat Dimas",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "background_color": "#070709",
+  "theme_color": "#070709",
   "icons": [
     {
       "src": "./icons/icon-192.png",
