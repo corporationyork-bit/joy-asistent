@@ -2,11 +2,11 @@ const STORAGE_HISTORY = 'gh_private_ai_history_v1';
 const STORAGE_API_KEY = 'gh_private_ai_gemini_key_v1';
 const STORAGE_API_VERSION = 'gh_private_ai_api_version_v1';
 const STORAGE_MODEL = 'gh_private_ai_model_v1';
-const STORAGE_RULES = 'gh_private_ai_rules_v1';
 const STORAGE_SYSTEM = 'gh_private_ai_system_v1';
 const STORAGE_BRAND_NAME = 'gh_private_ai_brand_name_v1';
 const STORAGE_TAGLINE = 'gh_private_ai_tagline_v1';
 const STORAGE_LOGO = 'gh_private_ai_logo_v1';
+const STORAGE_PIN_HASH = 'gh_private_ai_pin_hash_v1';
 
 const DEFAULT_API_VERSION = 'v1beta';
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
@@ -31,24 +31,44 @@ const menuBtn = document.getElementById('menuBtn');
 const menuDropdown = document.getElementById('menuDropdown');
 const closeModalBtn = document.getElementById('closeModalBtn');
 const resetLogoBtn = document.getElementById('resetLogoBtn');
+const resetAppBtn = document.getElementById('resetAppBtn');
 const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+
+const pinModal = document.getElementById('pinModal');
+const pinModalTitle = document.getElementById('pinModalTitle');
+const pinModalDesc = document.getElementById('pinModalDesc');
+const pinInput = document.getElementById('pinInput');
+const closePinModalBtn = document.getElementById('closePinModalBtn');
+const submitPinBtn = document.getElementById('submitPinBtn');
 
 const brandNameInput = document.getElementById('brandNameInput');
 const taglineInput = document.getElementById('taglineInput');
-const logoUrlInput = document.getElementById('logoUrlInput');
 const logoFileInput = document.getElementById('logoFileInput');
 const apiKeyInput = document.getElementById('apiKeyInput');
 const apiVersionInput = document.getElementById('apiVersionInput');
 const modelInput = document.getElementById('modelInput');
-const rulesInput = document.getElementById('rulesInput');
+const changePinInput = document.getElementById('changePinInput');
 const systemPromptInput = document.getElementById('systemPromptInput');
 
 let pendingLogoData = null;
+let pinMode = 'verify'; // 'setup' | 'verify'
 
 // Migrasi otomatis jika model lama masih tersimpan
 const savedModel = localStorage.getItem(STORAGE_MODEL);
 if (!savedModel || savedModel === 'gemini-2.5-flash' || savedModel === 'models/gemini-2.5-flash') {
   localStorage.setItem(STORAGE_MODEL, DEFAULT_MODEL);
+}
+
+async function hashPin(pin) {
+  const data = new TextEncoder().encode(pin);
+  const buf = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function isValidPin(pin) {
+  return /^\d{4,6}$/.test(pin);
 }
 
 function applyBranding() {
@@ -163,7 +183,6 @@ exportBtn.addEventListener('click', () => {
     logo: savedLogo.startsWith('data:') ? DEFAULT_LOGO : savedLogo,
     apiVersion: localStorage.getItem(STORAGE_API_VERSION) || DEFAULT_API_VERSION,
     model: localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL,
-    rules: localStorage.getItem(STORAGE_RULES) || '',
     systemPrompt: localStorage.getItem(STORAGE_SYSTEM) || '',
     messages
   };
@@ -217,9 +236,6 @@ importFileInput.addEventListener('change', async (e) => {
       if (parsed.apiVersion === 'v1' || parsed.apiVersion === 'v1beta') {
         localStorage.setItem(STORAGE_API_VERSION, parsed.apiVersion);
       }
-      if (typeof parsed.rules === 'string') {
-        localStorage.setItem(STORAGE_RULES, parsed.rules.trim());
-      }
       if (typeof parsed.systemPrompt === 'string') {
         localStorage.setItem(STORAGE_SYSTEM, parsed.systemPrompt.trim());
       }
@@ -246,20 +262,68 @@ importFileInput.addEventListener('change', async (e) => {
   }
 });
 
-// Modal Pengaturan & Peraturan
-settingsBtn.addEventListener('click', () => {
+function openSettingsModalDirectly() {
   pendingLogoData = null;
   logoFileInput.value = '';
+  changePinInput.value = '';
   brandNameInput.value = localStorage.getItem(STORAGE_BRAND_NAME) || DEFAULT_BRAND_NAME;
   taglineInput.value = localStorage.getItem(STORAGE_TAGLINE) || DEFAULT_TAGLINE;
-  const savedLogo = localStorage.getItem(STORAGE_LOGO) || DEFAULT_LOGO;
-  logoUrlInput.value = savedLogo.startsWith('data:') ? '(gambar lokal terpilih)' : savedLogo;
   apiKeyInput.value = localStorage.getItem(STORAGE_API_KEY) || '';
   apiVersionInput.value = localStorage.getItem(STORAGE_API_VERSION) || DEFAULT_API_VERSION;
   modelInput.value = localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL;
-  rulesInput.value = localStorage.getItem(STORAGE_RULES) || '';
   systemPromptInput.value = localStorage.getItem(STORAGE_SYSTEM) || '';
   settingsModal.classList.remove('hidden');
+}
+
+// Masuk Setelan wajib PIN
+settingsBtn.addEventListener('click', () => {
+  const existingHash = localStorage.getItem(STORAGE_PIN_HASH);
+  pinInput.value = '';
+  if (!existingHash) {
+    pinMode = 'setup';
+    pinModalTitle.textContent = 'Buat PIN Awal';
+    pinModalDesc.textContent = 'Belum ada PIN. Buat PIN 4–6 digit untuk mengunci Pengaturan & Peraturan.';
+    submitPinBtn.textContent = 'Simpan & Masuk';
+  } else {
+    pinMode = 'verify';
+    pinModalTitle.textContent = 'Verifikasi PIN';
+    pinModalDesc.textContent = 'Masukkan PIN untuk membuka Pengaturan & Peraturan.';
+    submitPinBtn.textContent = 'Masuk';
+  }
+  pinModal.classList.remove('hidden');
+  pinInput.focus();
+});
+
+closePinModalBtn.addEventListener('click', () => {
+  pinInput.value = '';
+  pinModal.classList.add('hidden');
+});
+
+submitPinBtn.addEventListener('click', async () => {
+  const pin = pinInput.value.trim();
+  if (!isValidPin(pin)) {
+    appendMessage('assistant', 'PIN harus 4–6 digit angka.', true);
+    return;
+  }
+
+  const enteredHash = await hashPin(pin);
+  if (pinMode === 'setup') {
+    localStorage.setItem(STORAGE_PIN_HASH, enteredHash);
+    pinInput.value = '';
+    pinModal.classList.add('hidden');
+    openSettingsModalDirectly();
+    return;
+  }
+
+  const savedHash = localStorage.getItem(STORAGE_PIN_HASH);
+  if (enteredHash !== savedHash) {
+    appendMessage('assistant', 'PIN salah.', true);
+    return;
+  }
+
+  pinInput.value = '';
+  pinModal.classList.add('hidden');
+  openSettingsModalDirectly();
 });
 
 logoFileInput.addEventListener('change', (e) => {
@@ -268,7 +332,6 @@ logoFileInput.addEventListener('change', (e) => {
   const reader = new FileReader();
   reader.onload = () => {
     pendingLogoData = String(reader.result || '');
-    logoUrlInput.value = file.name;
   };
   reader.readAsDataURL(file);
 });
@@ -276,9 +339,25 @@ logoFileInput.addEventListener('change', (e) => {
 resetLogoBtn.addEventListener('click', () => {
   pendingLogoData = null;
   logoFileInput.value = '';
-  logoUrlInput.value = DEFAULT_LOGO;
   localStorage.setItem(STORAGE_LOGO, DEFAULT_LOGO);
   applyBranding();
+});
+
+resetAppBtn.addEventListener('click', async () => {
+  const confirmed = confirm('Reset semua data aplikasi (chat, API key, PIN, logo, cache)?');
+  if (!confirmed) return;
+
+  localStorage.clear();
+  sessionStorage.clear();
+  if ('caches' in window) {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((k) => caches.delete(k)));
+  }
+  if ('serviceWorker' in navigator) {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(regs.map((r) => r.unregister()));
+  }
+  location.reload();
 });
 
 closeModalBtn.addEventListener('click', () => {
@@ -286,23 +365,28 @@ closeModalBtn.addEventListener('click', () => {
   settingsModal.classList.add('hidden');
 });
 
-saveSettingsBtn.addEventListener('click', () => {
+saveSettingsBtn.addEventListener('click', async () => {
   const brandName = (brandNameInput.value || DEFAULT_BRAND_NAME).trim();
   const tagline = taglineInput.value.trim();
-  const logoInputVal = logoUrlInput.value.trim();
   const key = apiKeyInput.value.trim();
   const apiVersion = apiVersionInput.value === 'v1' ? 'v1' : 'v1beta';
   const model = (modelInput.value || DEFAULT_MODEL).trim();
-  const rules = rulesInput.value.trim();
+  const newPin = changePinInput.value.trim();
   const sys = systemPromptInput.value.trim();
+
+  if (newPin) {
+    if (!isValidPin(newPin)) {
+      appendMessage('assistant', 'PIN baru harus 4–6 digit angka.', true);
+      return;
+    }
+    localStorage.setItem(STORAGE_PIN_HASH, await hashPin(newPin));
+  }
 
   localStorage.setItem(STORAGE_BRAND_NAME, brandName);
   localStorage.setItem(STORAGE_TAGLINE, tagline);
 
   if (pendingLogoData) {
     localStorage.setItem(STORAGE_LOGO, pendingLogoData);
-  } else if (logoInputVal && !logoInputVal.startsWith('(gambar lokal terpilih)')) {
-    localStorage.setItem(STORAGE_LOGO, logoInputVal);
   }
 
   if (key) localStorage.setItem(STORAGE_API_KEY, key);
@@ -310,11 +394,11 @@ saveSettingsBtn.addEventListener('click', () => {
 
   localStorage.setItem(STORAGE_API_VERSION, apiVersion);
   localStorage.setItem(STORAGE_MODEL, model);
-  localStorage.setItem(STORAGE_RULES, rules);
   localStorage.setItem(STORAGE_SYSTEM, sys);
 
   applyBranding();
   pendingLogoData = null;
+  changePinInput.value = '';
   settingsModal.classList.add('hidden');
 });
 
@@ -348,7 +432,6 @@ chatForm.addEventListener('submit', async (e) => {
 
   const apiVersion = localStorage.getItem(STORAGE_API_VERSION) || DEFAULT_API_VERSION;
   const model = localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL;
-  const rules = localStorage.getItem(STORAGE_RULES) || '';
   const systemPrompt = localStorage.getItem(STORAGE_SYSTEM) || '';
 
   messages.push({ role: 'user', content: text });
@@ -376,15 +459,8 @@ chatForm.addEventListener('submit', async (e) => {
       }
     };
 
-    const combinedSystem = [
-      rules ? `PERATURAN WAJIB:\n${rules}` : '',
-      systemPrompt
-    ]
-      .filter(Boolean)
-      .join('\n\n');
-
-    if (combinedSystem) {
-      payload.systemInstruction = { parts: [{ text: combinedSystem }] };
+    if (systemPrompt) {
+      payload.systemInstruction = { parts: [{ text: systemPrompt }] };
     }
 
     const endpoint = `https://generativelanguage.googleapis.com/${encodeURIComponent(apiVersion)}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
