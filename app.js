@@ -2,6 +2,7 @@ const STORAGE_HISTORY = 'gh_private_ai_history_v1';
 const STORAGE_API_KEY = 'gh_private_ai_gemini_key_v1';
 const STORAGE_API_VERSION = 'gh_private_ai_api_version_v1';
 const STORAGE_MODEL = 'gh_private_ai_model_v1';
+const STORAGE_RULES = 'gh_private_ai_rules_v1';
 const STORAGE_SYSTEM = 'gh_private_ai_system_v1';
 
 const DEFAULT_API_VERSION = 'v1beta';
@@ -24,6 +25,7 @@ const saveSettingsBtn = document.getElementById('saveSettingsBtn');
 const apiKeyInput = document.getElementById('apiKeyInput');
 const apiVersionInput = document.getElementById('apiVersionInput');
 const modelInput = document.getElementById('modelInput');
+const rulesInput = document.getElementById('rulesInput');
 const systemPromptInput = document.getElementById('systemPromptInput');
 
 // Migrasi otomatis jika model lama masih tersimpan
@@ -51,7 +53,7 @@ function appendMessage(role, text, isError = false) {
 
 function renderHistory() {
   if (messages.length === 0) return;
-  chatBox.innerHTML = '';
+  chatBox.querySelectorAll('.message').forEach((el) => el.remove());
   messages.forEach((m) => appendMessage(m.role, m.content));
 }
 
@@ -119,6 +121,7 @@ exportBtn.addEventListener('click', () => {
     exportedAt: new Date().toISOString(),
     apiVersion: localStorage.getItem(STORAGE_API_VERSION) || DEFAULT_API_VERSION,
     model: localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL,
+    rules: localStorage.getItem(STORAGE_RULES) || '',
     systemPrompt: localStorage.getItem(STORAGE_SYSTEM) || '',
     messages
   };
@@ -163,6 +166,9 @@ importFileInput.addEventListener('change', async (e) => {
       if (parsed.apiVersion === 'v1' || parsed.apiVersion === 'v1beta') {
         localStorage.setItem(STORAGE_API_VERSION, parsed.apiVersion);
       }
+      if (typeof parsed.rules === 'string') {
+        localStorage.setItem(STORAGE_RULES, parsed.rules.trim());
+      }
       if (typeof parsed.systemPrompt === 'string') {
         localStorage.setItem(STORAGE_SYSTEM, parsed.systemPrompt.trim());
       }
@@ -176,7 +182,7 @@ importFileInput.addEventListener('change', async (e) => {
       }
     }
 
-    chatBox.innerHTML = '';
+    chatBox.querySelectorAll('.message').forEach((el) => el.remove());
     if (messages.length === 0) {
       appendMessage('assistant', 'File JSON diimpor, tetapi kosong.');
     } else {
@@ -193,6 +199,7 @@ settingsBtn.addEventListener('click', () => {
   apiKeyInput.value = localStorage.getItem(STORAGE_API_KEY) || '';
   apiVersionInput.value = localStorage.getItem(STORAGE_API_VERSION) || DEFAULT_API_VERSION;
   modelInput.value = localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL;
+  rulesInput.value = localStorage.getItem(STORAGE_RULES) || '';
   systemPromptInput.value = localStorage.getItem(STORAGE_SYSTEM) || '';
   settingsModal.classList.remove('hidden');
 });
@@ -205,6 +212,7 @@ saveSettingsBtn.addEventListener('click', () => {
   const key = apiKeyInput.value.trim();
   const apiVersion = apiVersionInput.value === 'v1' ? 'v1' : 'v1beta';
   const model = (modelInput.value || DEFAULT_MODEL).trim();
+  const rules = rulesInput.value.trim();
   const sys = systemPromptInput.value.trim();
 
   if (key) localStorage.setItem(STORAGE_API_KEY, key);
@@ -212,6 +220,7 @@ saveSettingsBtn.addEventListener('click', () => {
 
   localStorage.setItem(STORAGE_API_VERSION, apiVersion);
   localStorage.setItem(STORAGE_MODEL, model);
+  localStorage.setItem(STORAGE_RULES, rules);
   localStorage.setItem(STORAGE_SYSTEM, sys);
   settingsModal.classList.add('hidden');
 });
@@ -219,7 +228,7 @@ saveSettingsBtn.addEventListener('click', () => {
 clearBtn.addEventListener('click', () => {
   messages = [];
   localStorage.removeItem(STORAGE_HISTORY);
-  chatBox.innerHTML = '';
+  chatBox.querySelectorAll('.message').forEach((el) => el.remove());
   appendMessage('assistant', 'Riwayat chat sudah dibersihkan.');
 });
 
@@ -246,6 +255,7 @@ chatForm.addEventListener('submit', async (e) => {
 
   const apiVersion = localStorage.getItem(STORAGE_API_VERSION) || DEFAULT_API_VERSION;
   const model = localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL;
+  const rules = localStorage.getItem(STORAGE_RULES) || '';
   const systemPrompt = localStorage.getItem(STORAGE_SYSTEM) || '';
 
   messages.push({ role: 'user', content: text });
@@ -273,8 +283,15 @@ chatForm.addEventListener('submit', async (e) => {
       }
     };
 
-    if (systemPrompt) {
-      payload.systemInstruction = { parts: [{ text: systemPrompt }] };
+    const combinedSystem = [
+      rules ? `PERATURAN WAJIB:\n${rules}` : '',
+      systemPrompt
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    if (combinedSystem) {
+      payload.systemInstruction = { parts: [{ text: combinedSystem }] };
     }
 
     const endpoint = `https://generativelanguage.googleapis.com/${encodeURIComponent(apiVersion)}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
