@@ -1,4 +1,4 @@
-const CACHE_NAME = 'private-ai-ghpages-v2';
+const CACHE_NAME = 'private-ai-ghpages-v4';
 const ASSETS = [
   './',
   './index.html',
