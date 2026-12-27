@@ -17,6 +17,8 @@ const importFileInput = document.getElementById('importFileInput');
 const clearBtn = document.getElementById('clearBtn');
 const settingsBtn = document.getElementById('settingsBtn');
 const settingsModal = document.getElementById('settingsModal');
+const menuBtn = document.getElementById('menuBtn');
+const menuDropdown = document.getElementById('menuDropdown');
 const closeModalBtn = document.getElementById('closeModalBtn');
 const saveSettingsBtn = document.getElementById('saveSettingsBtn');
 const apiKeyInput = document.getElementById('apiKeyInput');
@@ -76,6 +78,11 @@ function normalizeMessages(rawList) {
   return cleaned;
 }
 
+function autoResizePrompt() {
+  promptInput.style.height = 'auto';
+  promptInput.style.height = `${Math.min(promptInput.scrollHeight, 140)}px`;
+}
+
 renderHistory();
 
 if ('serviceWorker' in navigator) {
@@ -85,6 +92,25 @@ if ('serviceWorker' in navigator) {
     });
   });
 }
+
+// Menu dropdown (⋯)
+menuBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isHidden = menuDropdown.classList.toggle('hidden');
+  menuBtn.setAttribute('aria-expanded', String(!isHidden));
+});
+
+document.addEventListener('click', () => {
+  menuDropdown.classList.add('hidden');
+  menuBtn.setAttribute('aria-expanded', 'false');
+});
+
+[exportBtn, importBtn, clearBtn].forEach((btn) => {
+  btn.addEventListener('click', () => {
+    menuDropdown.classList.add('hidden');
+    menuBtn.setAttribute('aria-expanded', 'false');
+  });
+});
 
 // Export JSON
 exportBtn.addEventListener('click', () => {
@@ -141,7 +167,11 @@ importFileInput.addEventListener('change', async (e) => {
         localStorage.setItem(STORAGE_SYSTEM, parsed.systemPrompt.trim());
       }
       if (typeof parsed.model === 'string' && parsed.model.trim()) {
-        const cleanModel = parsed.model.trim() === 'gemini-2.5-flash' ? DEFAULT_MODEL : parsed.model.trim();
+        const cleanModel =
+          parsed.model.trim() === 'gemini-2.5-flash' ||
+          parsed.model.trim() === 'models/gemini-2.5-flash'
+            ? DEFAULT_MODEL
+            : parsed.model.trim();
         localStorage.setItem(STORAGE_MODEL, cleanModel);
       }
     }
@@ -193,6 +223,8 @@ clearBtn.addEventListener('click', () => {
   appendMessage('assistant', 'Riwayat chat sudah dibersihkan.');
 });
 
+promptInput.addEventListener('input', autoResizePrompt);
+
 promptInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
@@ -207,7 +239,7 @@ chatForm.addEventListener('submit', async (e) => {
 
   const apiKey = localStorage.getItem(STORAGE_API_KEY) || '';
   if (!apiKey) {
-    appendMessage('assistant', 'API Key belum diisi. Klik "API Key & Setelan" dulu.', true);
+    appendMessage('assistant', 'API Key belum diisi. Klik "Setelan" dulu.', true);
     settingsBtn.click();
     return;
   }
@@ -220,6 +252,7 @@ chatForm.addEventListener('submit', async (e) => {
   saveMessages();
   appendMessage('user', text);
   promptInput.value = '';
+  autoResizePrompt();
   sendBtn.disabled = true;
 
   const loadingEl = appendMessage('assistant', 'Sedang berpikir...');
