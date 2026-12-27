@@ -6,7 +6,7 @@
   <title>Sahabat Dimas // Private Terminal</title>
   <meta name="theme-color" content="#070709" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./icons/icon-192.png" />
+  <link rel="icon" href="./icon-192.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -31,6 +31,8 @@
         <div class="menu-wrap">
           <button id="menuBtn" class="btn-secondary" type="button" aria-expanded="false" aria-label="Menu">⋯</button>
           <div id="menuDropdown" class="menu-dropdown hidden">
+            <button id="newSessionBtn" class="menu-item" type="button">Sesi Baru</button>
+            <button id="sessionsBtn" class="menu-item" type="button">Daftar Sesi</button>
             <button id="exportBtn" class="menu-item" type="button">Export JSON</button>
             <button id="importBtn" class="menu-item" type="button">Import JSON</button>
           </div>
@@ -40,21 +42,39 @@
     </header>
 
     <main id="chatBox" class="chat-box">
-      <img id="chatWatermark" class="chat-watermark" src="./icons/icon-512.png" alt="" aria-hidden="true" />
+      <img id="chatWatermark" class="chat-watermark" src="./icon-512.jpg" alt="" aria-hidden="true" />
       <div class="message assistant">
         Meja sudah siap. Buka <strong>Setelan</strong> untuk mengatur Gemini API Key, model, PIN, atau tampilan.
       </div>
     </main>
 
+    <div id="attachPreview" class="attach-preview hidden">
+      <img id="attachThumb" alt="Preview lampiran" />
+      <span id="attachName" class="attach-name"></span>
+      <button id="removeAttachBtn" type="button" class="btn-hapus">✕</button>
+    </div>
+
     <form id="chatForm" class="chat-form">
+      <button id="attachBtn" type="button" class="btn-attach" aria-label="Tambah file atau screenshot" title="Tambah file / screenshot">+</button>
+      <input id="attachFileInput" type="file" accept="image/*,.txt,.md,.json,.csv" hidden />
       <textarea
         id="promptInput"
         rows="1"
         placeholder="Kirim instruksi..."
-        required
       ></textarea>
       <button id="sendBtn" type="submit" class="btn-primary">Kirim</button>
     </form>
+  </div>
+
+  <!-- Modal Daftar Sesi -->
+  <div id="sessionsModal" class="modal hidden">
+    <div class="modal-content">
+      <h2>Daftar Sesi</h2>
+      <div id="sessionsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div class="modal-actions">
+        <button id="closeSessionsModalBtn" type="button" class="btn-secondary">Tutup</button>
+      </div>
+    </div>
   </div>
 
   <!-- Modal Kunci PIN -->
