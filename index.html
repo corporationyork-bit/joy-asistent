@@ -18,10 +18,10 @@
       <div class="kop-wrap">
         <div class="kop-row-top">
           <span class="dot" aria-hidden="true"></span>
-          <h1 class="kop-title">sahabat dimas</h1>
+          <h1 id="brandTitle" class="kop-title">sahabat dimas</h1>
         </div>
         <div class="kop-row-bottom">
-          <span class="kop-tagline">tipu semuanya dengan senyum</span>
+          <span id="brandTagline" class="kop-tagline">tipu semuanya dengan senyum</span>
         </div>
       </div>
 
@@ -40,8 +40,9 @@
     </header>
 
     <main id="chatBox" class="chat-box">
+      <img id="chatWatermark" class="chat-watermark" src="./icons/icon-512.png" alt="" aria-hidden="true" />
       <div class="message assistant">
-        Meja sudah siap. Buka <strong>Setelan</strong> untuk mengatur Gemini API Key, model, peraturan, atau instruksi.
+        Meja sudah siap. Buka <strong>Setelan</strong> untuk mengatur Gemini API Key, model, peraturan, atau tampilan.
       </div>
     </main>
 
@@ -56,10 +57,23 @@
     </form>
   </div>
 
-  <!-- Modal Pengaturan Lokal -->
+  <!-- Modal Pengaturan & Peraturan Lokal -->
   <div id="settingsModal" class="modal hidden">
     <div class="modal-content">
-      <h2>Pengaturan Lokal</h2>
+      <h2>Pengaturan &amp; Peraturan</h2>
+
+      <label for="brandNameInput">Ubah Nama</label>
+      <input id="brandNameInput" type="text" placeholder="sahabat dimas" />
+
+      <label for="taglineInput">Ubah Tagline</label>
+      <input id="taglineInput" type="text" placeholder="tipu semuanya dengan senyum" />
+
+      <label for="logoUrlInput">Ubah Logo (Path / URL)</label>
+      <input id="logoUrlInput" type="text" placeholder="./icons/icon-512.png" />
+
+      <label for="logoFileInput">Atau Upload Logo (Lokal)</label>
+      <input id="logoFileInput" type="file" accept="image/*" />
+
       <label for="apiKeyInput">Gemini API Key (Lokal)</label>
       <input id="apiKeyInput" type="password" placeholder="AIza..." autocomplete="off" />
 
@@ -73,12 +87,13 @@
       <input id="modelInput" type="text" value="gemini-3.5-flash-lite" />
 
       <label for="rulesInput">Peraturan (Wajib Dipatuhi)</label>
-      <textarea id="rulesInput" rows="3" placeholder="Contoh: Jangan bocorkan data rahasia. Selalu jawab singkat dan langsung ke inti."></textarea>
+      <textarea id="rulesInput" rows="3" placeholder="Contoh: Jawab singkat, tegas, dan langsung ke inti."></textarea>
 
       <label for="systemPromptInput">System Prompt (Opsional)</label>
-      <textarea id="systemPromptInput" rows="2" placeholder="Contoh: Jawab tegas, berwibawa, dan ringkas."></textarea>
+      <textarea id="systemPromptInput" rows="2" placeholder="Contoh: Gaya bicara berwibawa."></textarea>
 
       <div class="modal-actions">
+        <button id="resetLogoBtn" type="button" class="btn-secondary">Reset Logo</button>
         <button id="closeModalBtn" type="button" class="btn-secondary">Batal</button>
         <button id="saveSettingsBtn" type="button" class="btn-primary">Simpan</button>
       </div>
