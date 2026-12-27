@@ -105,7 +105,7 @@ document.addEventListener('click', () => {
   menuBtn.setAttribute('aria-expanded', 'false');
 });
 
-[exportBtn, importBtn, clearBtn].forEach((btn) => {
+[exportBtn, importBtn].forEach((btn) => {
   btn.addEventListener('click', () => {
     menuDropdown.classList.add('hidden');
     menuBtn.setAttribute('aria-expanded', 'false');
