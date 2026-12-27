@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sahabat-dimas-v15';
+const CACHE_NAME = 'sahabat-dimas-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -47,8 +47,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy)).catch(() => {});
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy)).catch(() => {});
+          }
           return res;
         })
         .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
@@ -56,16 +58,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Untuk CSS/JS/manifest: stale-while-revalidate agar update tidak nyangkut lama
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res.ok && url.origin === self.location.origin) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
-      });
+      const networkFetch = fetch(req)
+        .then((res) => {
+          if (res.ok && url.origin === self.location.origin) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => cached);
+
+      return cached || networkFetch;
     })
   );
 });
