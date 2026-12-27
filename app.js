@@ -24,7 +24,7 @@ const apiVersionInput = document.getElementById('apiVersionInput');
 const modelInput = document.getElementById('modelInput');
 const systemPromptInput = document.getElementById('systemPromptInput');
 
-// Migrasi otomatis jika localStorage lama masih menyimpan gemini-2.5-flash
+// Migrasi otomatis jika model lama masih tersimpan
 const savedModel = localStorage.getItem(STORAGE_MODEL);
 if (!savedModel || savedModel === 'gemini-2.5-flash' || savedModel === 'models/gemini-2.5-flash') {
   localStorage.setItem(STORAGE_MODEL, DEFAULT_MODEL);
@@ -86,7 +86,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// Export JSON (tidak menyertakan API Key)
+// Export JSON
 exportBtn.addEventListener('click', () => {
   const payload = {
     version: 1,
@@ -103,7 +103,7 @@ exportBtn.addEventListener('click', () => {
 
   const a = document.createElement('a');
   a.href = url;
-  a.download = `private-ai-chat-${stamp}.json`;
+  a.download = `sahabat-dimas-chat-${stamp}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -127,7 +127,7 @@ importFileInput.addEventListener('change', async (e) => {
     const imported = normalizeMessages(rawMessages);
 
     if (!imported) {
-      throw new Error('Format JSON tidak valid. Harus berisi array messages.');
+      throw new Error('Format JSON tidak valid.');
     }
 
     messages = imported;
@@ -148,13 +148,13 @@ importFileInput.addEventListener('change', async (e) => {
 
     chatBox.innerHTML = '';
     if (messages.length === 0) {
-      appendMessage('assistant', 'File JSON diimpor, tetapi riwayat pesannya kosong.');
+      appendMessage('assistant', 'File JSON diimpor, tetapi kosong.');
     } else {
       renderHistory();
       appendMessage('assistant', `Berhasil mengimpor ${messages.length} pesan dari ${file.name}.`);
     }
   } catch (err) {
-    appendMessage('assistant', `Import JSON gagal: ${err.message}`, true);
+    appendMessage('assistant', `Import gagal: ${err.message}`, true);
   }
 });
 
