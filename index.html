@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sahabat Dimas // Private Terminal</title>
-  <meta name="theme-color" content="#09090b" />
+  <meta name="theme-color" content="#070709" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,22 +15,24 @@
 <body>
   <div class="app-container">
     <header class="app-header">
-      <div class="brand">
-        <span class="dot"></span>
-        <div class="brand-title">
-          <h1>SAHABAT DIMAS</h1>
-          <span class="sub">PRIVATE TERMINAL</span>
+      <div class="kop-wrap">
+        <div class="kop-row-top">
+          <span class="dot" aria-hidden="true"></span>
+          <h1 class="kop-title">sahabat dimas</h1>
+        </div>
+        <div class="kop-row-bottom">
+          <span class="kop-tagline">tipu semuanya dengan senyum</span>
         </div>
       </div>
 
-      <div class="header-actions">
+      <div class="kop-actions">
+        <button id="clearBtn" class="btn-hapus" type="button">hapus</button>
         <button id="settingsBtn" class="btn-secondary" type="button">Setelan</button>
         <div class="menu-wrap">
-          <button id="menuBtn" class="btn-secondary" type="button" aria-expanded="false">⋯</button>
+          <button id="menuBtn" class="btn-secondary" type="button" aria-expanded="false" aria-label="Menu">⋯</button>
           <div id="menuDropdown" class="menu-dropdown hidden">
             <button id="exportBtn" class="menu-item" type="button">Export JSON</button>
             <button id="importBtn" class="menu-item" type="button">Import JSON</button>
-            <button id="clearBtn" class="menu-item danger" type="button">Hapus Chat</button>
           </div>
         </div>
         <input id="importFileInput" type="file" accept="application/json,.json" hidden />
