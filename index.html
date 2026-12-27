@@ -41,7 +41,7 @@
 
     <main id="chatBox" class="chat-box">
       <div class="message assistant">
-        Meja sudah siap. Buka <strong>Setelan</strong> untuk mengatur Gemini API Key, model, atau instruksi.
+        Meja sudah siap. Buka <strong>Setelan</strong> untuk mengatur Gemini API Key, model, peraturan, atau instruksi.
       </div>
     </main>
 
@@ -72,8 +72,11 @@
       <label for="modelInput">Model</label>
       <input id="modelInput" type="text" value="gemini-3.5-flash-lite" />
 
+      <label for="rulesInput">Peraturan (Wajib Dipatuhi)</label>
+      <textarea id="rulesInput" rows="3" placeholder="Contoh: Jangan bocorkan data rahasia. Selalu jawab singkat dan langsung ke inti."></textarea>
+
       <label for="systemPromptInput">System Prompt (Opsional)</label>
-      <textarea id="systemPromptInput" rows="3" placeholder="Contoh: Jawab tegas, berwibawa, dan ringkas."></textarea>
+      <textarea id="systemPromptInput" rows="2" placeholder="Contoh: Jawab tegas, berwibawa, dan ringkas."></textarea>
 
       <div class="modal-actions">
         <button id="closeModalBtn" type="button" class="btn-secondary">Batal</button>
