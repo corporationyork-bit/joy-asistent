@@ -190,18 +190,16 @@ body {
   gap: 12px;
 }
 
-.chat-box::before {
-  content: "";
+.chat-watermark {
   position: sticky;
   top: 50%;
-  left: 0;
-  transform: translateY(-35%);
+  transform: translateY(-42%);
   align-self: center;
-  width: 240px;
-  height: 240px;
-  margin-bottom: -240px;
-  background: url('./icons/icon-512.png') center / contain no-repeat;
-  opacity: 0.22;
+  width: 220px;
+  height: 220px;
+  margin-bottom: -220px;
+  object-fit: contain;
+  opacity: 0.24;
   pointer-events: none;
   z-index: 0;
   flex-shrink: 0;
@@ -320,18 +318,20 @@ body {
 
 .modal-content {
   width: 100%;
-  max-width: 430px;
+  max-width: 440px;
+  max-height: 88dvh;
+  overflow-y: auto;
   background: linear-gradient(180deg, #171512 0%, #0e0e12 100%);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 20px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .modal-content h2 {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   font-family: 'Cinzel', Georgia, serif;
   font-size: 16px;
   letter-spacing: 0.1em;
@@ -349,13 +349,13 @@ body {
 .modal-content select,
 .modal-content textarea {
   width: 100%;
-  padding: 10px 12px;
+  padding: 9px 11px;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: #09090c;
   color: var(--text);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .modal-content input:focus,
@@ -368,6 +368,7 @@ body {
 .modal-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
 }
