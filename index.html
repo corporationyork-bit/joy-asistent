@@ -22,20 +22,24 @@
           <span class="sub">PRIVATE TERMINAL</span>
         </div>
       </div>
+
       <div class="header-actions">
-        <button id="exportBtn" class="btn-secondary" type="button">Export JSON</button>
-        <button id="importBtn" class="btn-secondary" type="button">Import JSON</button>
+        <button id="settingsBtn" class="btn-secondary" type="button">Setelan</button>
+        <div class="menu-wrap">
+          <button id="menuBtn" class="btn-secondary" type="button" aria-expanded="false">⋯</button>
+          <div id="menuDropdown" class="menu-dropdown hidden">
+            <button id="exportBtn" class="menu-item" type="button">Export JSON</button>
+            <button id="importBtn" class="menu-item" type="button">Import JSON</button>
+            <button id="clearBtn" class="menu-item danger" type="button">Hapus Chat</button>
+          </div>
+        </div>
         <input id="importFileInput" type="file" accept="application/json,.json" hidden />
-        <button id="clearBtn" class="btn-secondary" type="button">Hapus Chat</button>
-        <button id="settingsBtn" class="btn-secondary" type="button">API Key &amp; Setelan</button>
       </div>
     </header>
 
     <main id="chatBox" class="chat-box">
       <div class="message assistant">
-        Selamat datang di terminal pribadi <strong>Sahabat Dimas</strong>. Meja sudah siap.
-        <br><br>
-        Klik <strong>API Key &amp; Setelan</strong> di kanan atas untuk memasukkan Gemini API Key kamu.
+        Meja sudah siap. Buka <strong>Setelan</strong> untuk mengatur Gemini API Key, model, atau instruksi.
       </div>
     </main>
 
