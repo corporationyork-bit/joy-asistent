@@ -42,7 +42,7 @@
     <main id="chatBox" class="chat-box">
       <img id="chatWatermark" class="chat-watermark" src="./icons/icon-512.png" alt="" aria-hidden="true" />
       <div class="message assistant">
-        Meja sudah siap. Buka <strong>Setelan</strong> untuk mengatur Gemini API Key, model, peraturan, atau tampilan.
+        Meja sudah siap. Buka <strong>Setelan</strong> untuk mengatur Gemini API Key, model, PIN, atau tampilan.
       </div>
     </main>
 
@@ -57,6 +57,22 @@
     </form>
   </div>
 
+  <!-- Modal Kunci PIN -->
+  <div id="pinModal" class="modal hidden">
+    <div class="modal-content">
+      <h2 id="pinModalTitle">Verifikasi PIN</h2>
+      <p id="pinModalDesc" style="margin:0;font-size:12.5px;color:#9e9689;">
+        Masukkan PIN untuk membuka Pengaturan &amp; Peraturan.
+      </p>
+      <label for="pinInput">PIN (4–6 digit)</label>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off" />
+      <div class="modal-actions">
+        <button id="closePinModalBtn" type="button" class="btn-secondary">Batal</button>
+        <button id="submitPinBtn" type="button" class="btn-primary">Masuk</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Pengaturan & Peraturan Lokal -->
   <div id="settingsModal" class="modal hidden">
     <div class="modal-content">
@@ -68,8 +84,8 @@
       <label for="taglineInput">Ubah Tagline</label>
       <input id="taglineInput" type="text" placeholder="tipu semuanya dengan senyum" />
 
-      <label for="logoUrlInput">Ubah Logo (Path / URL)</label>
-      <input id="logoUrlInput" type="text" placeholder="./icons/icon-512.png" />
+      <label>Data Aplikasi</label>
+      <button id="resetAppBtn" type="button" class="btn-hapus">Reset Data Aplikasi</button>
 
       <label for="logoFileInput">Atau Upload Logo (Lokal)</label>
       <input id="logoFileInput" type="file" accept="image/*" />
@@ -86,8 +102,8 @@
       <label for="modelInput">Model</label>
       <input id="modelInput" type="text" value="gemini-3.5-flash-lite" />
 
-      <label for="rulesInput">Peraturan (Wajib Dipatuhi)</label>
-      <textarea id="rulesInput" rows="3" placeholder="Contoh: Jawab singkat, tegas, dan langsung ke inti."></textarea>
+      <label for="changePinInput">Ganti PIN (Kosongkan jika tidak diubah)</label>
+      <input id="changePinInput" type="password" inputmode="numeric" maxlength="6" placeholder="PIN baru 4–6 digit" autocomplete="off" />
 
       <label for="systemPromptInput">System Prompt (Opsional)</label>
       <textarea id="systemPromptInput" rows="2" placeholder="Contoh: Gaya bicara berwibawa."></textarea>
