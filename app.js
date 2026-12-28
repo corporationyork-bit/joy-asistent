@@ -12,6 +12,7 @@ const STORAGE_PIN_HASH = 'gh_private_ai_pin_hash_v1';
 
 const DEFAULT_API_VERSION = 'v1beta';
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_IMAGE_MODEL = 'imagen-3.0-generate-002';
 const DEFAULT_BRAND_NAME = 'sahabat dimas';
 const DEFAULT_TAGLINE = 'tipu semuanya dengan senyum';
 const DEFAULT_LOGO = './icon-512.jpg';
@@ -83,15 +84,15 @@ function createSession(title = 'Sesi Strategi', messages = []) {
 }
 
 function loadSessions() {
-  let sessions = [];
+  let loaded = [];
   try {
-    sessions = JSON.parse(localStorage.getItem(STORAGE_SESSIONS) || '[]');
-    if (!Array.isArray(sessions)) sessions = [];
+    loaded = JSON.parse(localStorage.getItem(STORAGE_SESSIONS) || '[]');
+    if (!Array.isArray(loaded)) loaded = [];
   } catch {
-    sessions = [];
+    loaded = [];
   }
 
-  if (sessions.length === 0) {
+  if (loaded.length === 0) {
     let legacyMessages = [];
     try {
       legacyMessages = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]');
@@ -100,12 +101,12 @@ function loadSessions() {
       legacyMessages = [];
     }
     const first = createSession('Sesi Utama', legacyMessages);
-    sessions = [first];
-    localStorage.setItem(STORAGE_SESSIONS, JSON.stringify(sessions));
+    loaded = [first];
+    localStorage.setItem(STORAGE_SESSIONS, JSON.stringify(loaded));
     localStorage.setItem(STORAGE_ACTIVE_SESSION, first.id);
   }
 
-  return sessions;
+  return loaded;
 }
 
 let sessions = loadSessions();
@@ -122,16 +123,20 @@ function getActiveSession() {
 function saveSessions() {
   const lightSessions = sessions.map((s) => ({
     ...s,
-    messages: s.messages.map(({ attachmentMeta, ...rest }) => ({
+    messages: s.messages.map(({ attachmentMeta, previewUrl, ...rest }) => ({
       ...rest,
-      attachmentName: attachmentMeta?.name || rest.attachmentName || ''
+      attachmentName: attachmentMeta?.name || rest.attachmentName || '',
+      previewUrl:
+        typeof previewUrl === 'string' && previewUrl.startsWith('data:') && previewUrl.length > 250000
+          ? ''
+          : previewUrl || ''
     }))
   }));
   try {
     localStorage.setItem(STORAGE_SESSIONS, JSON.stringify(lightSessions));
     localStorage.setItem(STORAGE_ACTIVE_SESSION, activeSessionId);
   } catch {
-    // Abaikan jika kuota penuh
+    // Abaikan jika kuota localStorage penuh
   }
 }
 
@@ -175,7 +180,7 @@ function appendMessage(role, text, isError = false, previewUrl = '') {
   if (previewUrl) {
     const img = document.createElement('img');
     img.src = previewUrl;
-    img.alt = 'Lampiran screenshot';
+    img.alt = 'Lampiran atau contoh gambar';
     img.className = 'message-thumb';
     div.appendChild(img);
   }
@@ -196,10 +201,11 @@ function renderHistory() {
   if (!current || current.messages.length === 0) {
     appendMessage(
       'assistant',
-      `Meja "${current?.title || 'Sesi'}" kosong. Mulai tulis instruksi atau tekan + untuk kirim screenshot.`
+      `Meja "${current?.title || 'Sesi'}" kosong. Ketik instruksi, tekan + untuk screenshot, atau pakai /img <deskripsi> untuk contoh gambar produk.`
     );
     return;
   }
+
   current.messages.forEach((m) => {
     const label = m.attachmentName ? `[Lampiran: ${m.attachmentName}]\n${m.content}` : m.content;
     appendMessage(m.role, label, false, m.previewUrl || '');
@@ -311,6 +317,7 @@ document.addEventListener('click', () => {
   });
 });
 
+// Buka sesi / halaman baru
 newSessionBtn.addEventListener('click', () => {
   const title = prompt('Nama sesi baru:', `Sesi ${sessions.length + 1}`);
   if (title === null) return;
@@ -385,7 +392,7 @@ exportBtn.addEventListener('click', () => {
     apiVersion: localStorage.getItem(STORAGE_API_VERSION) || DEFAULT_API_VERSION,
     model: localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL,
     systemPrompt: localStorage.getItem(STORAGE_SYSTEM) || '',
-    messages: current.messages.map(({ previewUrl, ...rest }) => rest)
+    messages: current.messages.map(({ previewUrl, attachmentMeta, ...rest }) => rest)
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -635,11 +642,78 @@ chatForm.addEventListener('submit', async (e) => {
   const apiVersion = localStorage.getItem(STORAGE_API_VERSION) || DEFAULT_API_VERSION;
   const model = localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODEL;
   const systemPrompt = localStorage.getItem(STORAGE_SYSTEM) || '';
-
-  const userDisplayText =
-    text || (attachment ? `Tolong beri saran berdasarkan lampiran ini.` : '');
-
   const current = getActiveSession();
+
+  // Mode generate contoh gambar produk: /img <deskripsi>
+  const isImageCommand = /^\/img\s+/i.test(text);
+  if (isImageCommand && !attachment) {
+    const imgPrompt = text.replace(/^\/img\s+/i, '').trim();
+    if (!imgPrompt) return;
+
+    current.messages.push({ role: 'user', content: `/img ${imgPrompt}` });
+    current.updatedAt = new Date().toISOString();
+    saveSessions();
+    renderHistory();
+
+    promptInput.value = '';
+    autoResizePrompt();
+    sendBtn.disabled = true;
+
+    const loading = appendMessage('assistant', 'Sedang membuat contoh gambar produk...');
+
+    try {
+      const imgEndpoint = `https://generativelanguage.googleapis.com/${encodeURIComponent(apiVersion)}/models/${encodeURIComponent(DEFAULT_IMAGE_MODEL)}:predict?key=${encodeURIComponent(apiKey)}`;
+      const imgRes = await fetch(imgEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          instances: [{ prompt: imgPrompt }],
+          parameters: { sampleCount: 1 }
+        })
+      });
+
+      const imgData = await imgRes.json();
+      if (!imgRes.ok) {
+        throw new Error(imgData?.error?.message || `HTTP ${imgRes.status}`);
+      }
+
+      const b64 = imgData?.predictions?.[0]?.bytesBase64Encoded;
+      const mime = imgData?.predictions?.[0]?.mimeType || 'image/png';
+      if (!b64) {
+        throw new Error('Respons tidak menyertakan data gambar.');
+      }
+
+      const dataUrl = `data:${mime};base64,${b64}`;
+      loading.div.innerHTML = '';
+
+      const img = document.createElement('img');
+      img.src = dataUrl;
+      img.alt = imgPrompt;
+      img.className = 'message-thumb';
+      loading.div.appendChild(img);
+
+      const cap = document.createElement('span');
+      cap.textContent = `Contoh produk: ${imgPrompt}`;
+      loading.div.appendChild(cap);
+
+      current.messages.push({
+        role: 'assistant',
+        content: `Contoh produk: ${imgPrompt}`,
+        previewUrl: dataUrl
+      });
+      current.updatedAt = new Date().toISOString();
+      saveSessions();
+    } catch (err) {
+      loading.div.classList.add('error');
+      loading.span.textContent = `Gagal generate gambar: ${err.message}. Cek apakah API key/billing mendukung model gambar.`;
+    } finally {
+      sendBtn.disabled = false;
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+    return;
+  }
+
+  const userDisplayText = text || 'Tolong beri saran berdasarkan lampiran ini.';
   const msgEntry = {
     role: 'user',
     content: userDisplayText,
